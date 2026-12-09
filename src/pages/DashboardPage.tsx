@@ -8,6 +8,7 @@ import { AnalyticsPage } from './AnalyticsPage';
 import { QueuePage } from './QueuePage';
 import { SettingsPage } from './SettingsPage';
 import { TeamPage } from './TeamPage';
+import { Link } from 'react-router-dom';
 import { WorkspaceProvider } from '../state/WorkspaceProvider';
 import { useWorkspaceSource } from '../data/useWorkspaceSource';
 
@@ -48,9 +49,31 @@ export const DashboardPage = ({ sandbox = false }: { sandbox?: boolean }) => {
         );
     }
 
+    if (!source) {
+        // Signed out, in no workspace, or deployed without a backend. Falling
+        // through to the sandbox here would quietly show demo conversations on
+        // a screen that is meant to show a real inbox, which is a worse failure
+        // than saying so.
+        return (
+            <div className="flex h-screen w-full items-center justify-center bg-ground px-6">
+                <div className="panel max-w-md p-8">
+                    <p className="label">No workspace</p>
+                    <h1 className="mt-3 text-[24px] leading-tight">Nothing to open yet</h1>
+                    <p className="mt-3 text-[14px] leading-relaxed text-neutral-700">
+                        This inbox needs a workspace and a session behind it. If you are looking for the
+                        product, the demo runs on seeded data and needs neither.
+                    </p>
+                    <Link to="/example" className="btn btn-primary mt-6">
+                        Open the demo inbox
+                    </Link>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <QueryClientProvider client={queryClient}>
-            <WorkspaceProvider source={source ?? undefined}>
+            <WorkspaceProvider source={source}>
                 <div className="flex h-screen w-full overflow-x-auto bg-ground text-ink">
                     <Sidebar />
                     <Routes>

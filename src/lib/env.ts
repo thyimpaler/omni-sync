@@ -33,6 +33,18 @@ const read = (key: EnvKey): string => {
 };
 
 export const env = {
+    /**
+     * Whether asking for the Supabase values will succeed — answered without
+     * throwing, so the app can settle into "no backend here" instead of dying
+     * inside a promise nobody catches. True in development, where the
+     * fallbacks stand in; in production only when both values are really set.
+     */
+    get supabaseReady() {
+        return (
+            Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY) ||
+            !import.meta.env.PROD
+        );
+    },
     get supabaseUrl() {
         return read('VITE_SUPABASE_URL');
     },

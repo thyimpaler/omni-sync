@@ -58,6 +58,36 @@ describe('env', () => {
         expect(warn).toHaveBeenCalledOnce();
     });
 
+    describe('supabaseReady', () => {
+        it('is true in production when both values are really set', async () => {
+            vi.stubEnv('PROD', true);
+            vi.stubEnv('VITE_SUPABASE_URL', 'https://real-project.supabase.co');
+            vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'a-real-key');
+
+            expect((await loadEnv()).supabaseReady).toBe(true);
+        });
+
+        it('is false in production when either is missing, without throwing', async () => {
+            // Asking has to be safe: the whole point is to find out before a
+            // getter throws inside a promise nobody catches.
+            vi.stubEnv('PROD', true);
+            vi.stubEnv('VITE_SUPABASE_URL', 'https://real-project.supabase.co');
+            vi.stubEnv('VITE_SUPABASE_ANON_KEY', '');
+
+            const env = await loadEnv();
+            expect(env.supabaseReady).toBe(false);
+            expect(() => env.supabaseReady).not.toThrow();
+        });
+
+        it('is true in development, where the fallbacks stand in', async () => {
+            vi.stubEnv('PROD', false);
+            vi.stubEnv('VITE_SUPABASE_URL', '');
+            vi.stubEnv('VITE_SUPABASE_ANON_KEY', '');
+
+            expect((await loadEnv()).supabaseReady).toBe(true);
+        });
+    });
+
     it('reports each missing key separately', async () => {
         vi.stubEnv('PROD', false);
         vi.stubEnv('VITE_SUPABASE_URL', '');

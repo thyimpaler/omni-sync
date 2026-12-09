@@ -6,6 +6,36 @@ choices rather than the edits themselves.
 
 ---
 
+## 2026-09-02 — Auth settles when there is no backend
+
+Found by checking the deployment rather than the tests: every page load of
+production threw `Missing required environment variable VITE_SUPABASE_URL` as an
+uncaught promise rejection. `AuthProvider` called `getSupabase()` on mount, the
+env module throws in production builds when the variable is unset, and the
+`.then()` chain had no `.catch()`.
+
+The console noise was the symptom. `setLoading(false)` lived inside that same
+chain, so `auth.loading` stayed `true` for the life of the page — invisible
+today, because `/example` is the sandbox and `ProtectedRoute` is not wired to a
+route yet, and a trap for the moment either of those changes.
+
+- `env.supabaseReady` answers whether the configuration is there without
+  throwing. The getters still throw when actually read, so a misconfigured
+  deploy cannot quietly look healthy.
+- `AuthProvider` starts settled when there is no backend, catches a failure when
+  there is one, and carries `configured` and `error` so a screen can explain
+  itself. `signIn`, `signUp` and `signOut` reject with what is actually wrong
+  rather than an env error from three layers down.
+- `DashboardPage` no longer falls through to the sandbox when a real workspace
+  has no source. It says there is nothing to open and offers the demo, because
+  showing seeded conversations on a screen meant to show a real inbox is a worse
+  failure than an empty one.
+
+Seven tests on the provider's failure paths, six of which fail against the code
+that shipped, and three on the dashboard's branches.
+
+---
+
 ## 2026-09-02 — Phase 3: the screens stop running on a seed
 
 plan.md phase 3: `WorkspaceProvider`'s internals swapped for react-query over a

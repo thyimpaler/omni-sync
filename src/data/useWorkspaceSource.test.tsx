@@ -32,6 +32,8 @@ const auth = (value: Partial<AuthValue> | null): AuthValue | null =>
         : ({
               user: null,
               loading: false,
+              configured: true,
+              error: null,
               signUp: vi.fn(),
               signIn: vi.fn(),
               signOut: vi.fn(),

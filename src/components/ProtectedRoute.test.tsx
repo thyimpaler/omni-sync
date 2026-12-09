@@ -33,6 +33,8 @@ const membership = (role: MembershipRole): Membership => ({
 const auth = (overrides: Partial<AuthValue>): AuthValue => ({
     user: null,
     loading: false,
+    configured: true,
+    error: null,
     signUp: async () => undefined,
     signIn: async () => undefined,
     signOut: async () => undefined,

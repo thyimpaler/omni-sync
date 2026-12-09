@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Send } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { cannedReplies } from '../content/conversations';
-import { useWorkspace, CURRENT_AGENT } from '../state/workspace-context';
+import { cannedReplies } from '../content/replies';
+import { useWorkspace } from '../state/workspace-context';
+import { EmptyState } from './EmptyState';
 import type { FormEvent, ReactNode } from 'react';
 import type { Message as ThreadMessage } from '../types';
 
@@ -56,14 +57,44 @@ const RecordBlock = ({ title, children }: { title: string; children: ReactNode }
 );
 
 export const ChatWindow = () => {
-    const { conversations, activeId, assign, snooze, resolve, reopen, sendReply } = useWorkspace();
+    const {
+        conversations,
+        activeId,
+        assign,
+        snooze,
+        resolve,
+        reopen,
+        sendReply,
+        currentAgent,
+        loading,
+        readOnly,
+        saving,
+    } = useWorkspace();
     const [draft, setDraft] = useState('');
     const chat = conversations.find((c) => c.id === activeId);
 
+    if (loading) {
+        return (
+            <div className="flex flex-1 flex-col bg-ground" aria-busy="true">
+                <div className="h-[73px] border-b rule" />
+                <div className="flex flex-1 items-center justify-center">
+                    <span
+                        className="h-6 w-6 animate-spin rounded-full border-2 border-neutral-400 border-t-transparent"
+                        role="status"
+                        aria-label="Opening the conversation"
+                    />
+                </div>
+            </div>
+        );
+    }
+
     if (!chat) {
         return (
-            <div className="flex flex-1 items-center justify-center text-neutral-600">
-                Select a conversation to open it.
+            <div className="flex flex-1 items-center justify-center bg-ground">
+                <EmptyState
+                    title="Nothing open"
+                    description="Pick a conversation from the list, or take the longest wait from the queue."
+                />
             </div>
         );
     }
@@ -118,17 +149,14 @@ export const ChatWindow = () => {
                                 <button
                                     type="button"
                                     onClick={() => {
-                                        assign(
-                                            chat.id,
-                                            chat.assignee === CURRENT_AGENT ? null : CURRENT_AGENT
-                                        );
+                                        assign(chat.id, chat.assignee === currentAgent ? null : currentAgent);
                                         toast(
-                                            chat.assignee === CURRENT_AGENT ? 'Unassigned' : 'Assigned to you'
+                                            chat.assignee === currentAgent ? 'Unassigned' : 'Assigned to you'
                                         );
                                     }}
                                     className="btn btn-secondary py-1.5"
                                 >
-                                    {chat.assignee === CURRENT_AGENT ? 'Unassign' : 'Assign to me'}
+                                    {chat.assignee === currentAgent ? 'Unassign' : 'Assign to me'}
                                 </button>
                                 <button
                                     type="button"
@@ -200,11 +228,20 @@ export const ChatWindow = () => {
                             placeholder="Write a reply — nothing sends until you press send"
                             className="input"
                         />
-                        <button type="submit" className="btn btn-primary shrink-0">
+                        <button type="submit" className="btn btn-primary shrink-0" disabled={saving}>
                             Send
                             <Send className="h-4 w-4" aria-hidden="true" />
                         </button>
                     </div>
+
+                    {readOnly && (
+                        /* The sandbox has no channel behind it, and saying so is
+                           better than letting a visitor believe they have just
+                           messaged a stranger. */
+                        <p className="mt-2 text-[12px] text-neutral-600">
+                            This is the demo workspace: replies stay in your browser and reach nobody.
+                        </p>
+                    )}
                 </form>
             </div>
 

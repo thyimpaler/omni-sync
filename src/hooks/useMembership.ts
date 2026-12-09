@@ -8,6 +8,7 @@ interface MembershipRow {
     id: string;
     role: MembershipRole;
     workspace_id: string;
+    display_name: string | null;
     workspaces: { name: string; slug: string } | null;
 }
 
@@ -48,7 +49,7 @@ export const useMembership = (): MembershipState => {
                 const supabase = await getSupabase();
                 const { data, error } = await supabase
                     .from('memberships')
-                    .select('id, role, workspace_id, workspaces (name, slug)')
+                    .select('id, role, workspace_id, display_name, workspaces (name, slug)')
                     .order('created_at', { ascending: true });
 
                 if (error) throw new Error(error.message);
@@ -62,6 +63,7 @@ export const useMembership = (): MembershipState => {
                         workspaceName: row.workspaces?.name ?? 'Workspace',
                         workspaceSlug: row.workspaces?.slug ?? '',
                         role: row.role,
+                        displayName: row.display_name,
                     })),
                     error: null,
                 });

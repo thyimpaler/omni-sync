@@ -11,9 +11,17 @@ const rowNames = () =>
         .map((li) => within(li).queryByRole('button')?.textContent ?? '')
         .filter(Boolean);
 
+/**
+ * The list loads over a query now, so a test waits for its first row. The
+ * timeout is generous because the first render of the first test pays for the
+ * whole module graph.
+ */
+const firstRow = () => screen.findByRole('button', { name: /Tomas Berg/ }, { timeout: 10_000 });
+
 describe('ConversationList', () => {
-    it('orders the queue by who has waited longest', () => {
+    it('orders the queue by who has waited longest', async () => {
         renderWithWorkspace(<ConversationList />);
+        await firstRow();
         const names = rowNames();
         // 31:05 ahead of 22:18 ahead of 14:02; the resolved one sorts last.
         expect(names[0]).toContain('Tomas Berg');
@@ -23,6 +31,7 @@ describe('ConversationList', () => {
     it('filters to breached conversations and shows how many', async () => {
         const user = userEvent.setup();
         renderWithWorkspace(<ConversationList />);
+        await firstRow();
 
         // Row buttons also contain the word "Breached", so match the chip exactly.
         const breached = screen.getByRole('button', { name: 'Breached 2' });
@@ -58,6 +67,7 @@ describe('ConversationList', () => {
     it('marks the open conversation for assistive technology', async () => {
         const user = userEvent.setup();
         renderWithWorkspace(<ConversationList />);
+        await firstRow();
 
         const target = screen.getByRole('button', { name: /Michael Chen/ });
         await user.click(target);

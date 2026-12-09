@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 import { useWorkspace, waitingSeconds } from '../state/workspace-context';
+import { EmptyState } from './EmptyState';
+import { SkeletonLoader } from './SkeletonLoader';
 
 const FILTERS = [
     { key: 'all', label: 'All' },
@@ -10,7 +12,7 @@ const FILTERS = [
 ];
 
 export const ConversationList = () => {
-    const { conversations, activeId, setActiveId } = useWorkspace();
+    const { conversations, activeId, setActiveId, loading, error } = useWorkspace();
     const chats = useMemo(
         () => [...conversations].sort((a, b) => waitingSeconds(b.waiting) - waitingSeconds(a.waiting)),
         [conversations]
@@ -82,47 +84,79 @@ export const ConversationList = () => {
             </div>
 
             <ul className="flex-1 overflow-y-auto">
-                {visible.map((chat) => {
-                    const active = chat.id === activeId;
-                    return (
-                        <li key={chat.id}>
-                            <button
-                                type="button"
-                                onClick={() => setActiveId(chat.id)}
-                                aria-current={active ? 'true' : undefined}
-                                className={`flex w-full items-start justify-between gap-3 border-b px-4 py-3 text-left transition-colors rule-soft ${
-                                    active
-                                        ? 'border-l-2 border-l-ink bg-neutral-200/70'
-                                        : 'hover:bg-neutral-200/40'
-                                }`}
-                            >
-                                <span className="min-w-0">
-                                    <span className="block truncate font-heading text-[16px] font-semibold text-ink">
-                                        {chat.name}
-                                    </span>
-                                    <span className="block truncate text-[12px] text-neutral-600">
-                                        {chat.channel} ·{' '}
-                                        {chat.status === 'resolved'
-                                            ? 'resolved'
-                                            : (chat.assignee ?? 'unassigned')}
-                                    </span>
-                                    <span className="mt-1 block truncate text-[13px] text-neutral-700">
-                                        {chat.preview}
-                                    </span>
-                                </span>
-                                <span className={`sla sla-${chat.state} shrink-0`}>
-                                    <span>{chat.waiting}</span>
-                                    {chat.state === 'breached' && <span className="sla-state">Breached</span>}
-                                    {chat.state === 'warning' && <span className="sla-state">Warning</span>}
-                                    {chat.state === 'ontime' && <span className="sla-state">On time</span>}
-                                    {chat.state === 'closed' && <span className="sla-state">Closed</span>}
-                                </span>
-                            </button>
-                        </li>
-                    );
-                })}
+                {loading && (
+                    <li>
+                        <SkeletonLoader count={6} label="Loading conversations" />
+                    </li>
+                )}
 
-                {visible.length === 0 && (
+                {!loading && error && (
+                    <li>
+                        <EmptyState
+                            title="The inbox did not load"
+                            description={`${error.message} Check your connection and try again.`}
+                        />
+                    </li>
+                )}
+
+                {!loading &&
+                    !error &&
+                    visible.map((chat) => {
+                        const active = chat.id === activeId;
+                        return (
+                            <li key={chat.id}>
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveId(chat.id)}
+                                    aria-current={active ? 'true' : undefined}
+                                    className={`flex w-full items-start justify-between gap-3 border-b px-4 py-3 text-left transition-colors rule-soft ${
+                                        active
+                                            ? 'border-l-2 border-l-ink bg-neutral-200/70'
+                                            : 'hover:bg-neutral-200/40'
+                                    }`}
+                                >
+                                    <span className="min-w-0">
+                                        <span className="block truncate font-heading text-[16px] font-semibold text-ink">
+                                            {chat.name}
+                                        </span>
+                                        <span className="block truncate text-[12px] text-neutral-600">
+                                            {chat.channel} ·{' '}
+                                            {chat.status === 'resolved'
+                                                ? 'resolved'
+                                                : (chat.assignee ?? 'unassigned')}
+                                        </span>
+                                        <span className="mt-1 block truncate text-[13px] text-neutral-700">
+                                            {chat.preview}
+                                        </span>
+                                    </span>
+                                    <span className={`sla sla-${chat.state} shrink-0`}>
+                                        <span>{chat.waiting}</span>
+                                        {chat.state === 'breached' && (
+                                            <span className="sla-state">Breached</span>
+                                        )}
+                                        {chat.state === 'warning' && (
+                                            <span className="sla-state">Warning</span>
+                                        )}
+                                        {chat.state === 'ontime' && (
+                                            <span className="sla-state">On time</span>
+                                        )}
+                                        {chat.state === 'closed' && <span className="sla-state">Closed</span>}
+                                    </span>
+                                </button>
+                            </li>
+                        );
+                    })}
+
+                {!loading && !error && conversations.length === 0 && (
+                    <li>
+                        <EmptyState
+                            title="No conversations yet"
+                            description="When a customer writes to a connected channel, their conversation appears here, longest wait first."
+                        />
+                    </li>
+                )}
+
+                {!loading && !error && conversations.length > 0 && visible.length === 0 && (
                     <li className="px-4 py-10 text-center text-[14px] text-neutral-600">
                         Nothing matches that filter.
                     </li>

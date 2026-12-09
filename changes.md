@@ -6,6 +6,89 @@ choices rather than the edits themselves.
 
 ---
 
+## 2026-09-02 — Phase 3: the screens stop running on a seed
+
+plan.md phase 3: `WorkspaceProvider`'s internals swapped for react-query over a
+real data source, with the screens left as they were. The proof asked for was
+that the phase 1 Playwright flows still pass, and they do — fifteen of fifteen,
+with one spec's waiting changed and nothing about its behaviour.
+
+**The seam** (`src/data/`)
+
+`WorkspaceSource` is the interface the provider talks to, and there are two
+implementations of it. `sandbox-source.ts` is the public demo behind `/example`:
+in-memory, seeded per visitor from `src/data/seed/`, no account and no network.
+`supabase-source.ts` is a real workspace: reads straight from Postgres as the
+signed-in user, so row-level security does the scoping; writes that only move a
+row go the same way; replies go through the service's one reply endpoint, which
+is the only thing holding the channel credentials.
+
+`map.ts` turns database rows into the view model the screens were built against.
+Nothing in it decides an SLA target — it reads `awaiting_since`, `due_at`,
+`satisfied_at` and `breached_at` and reports what they say. The one judgement is
+cosmetic: a warning is the last quarter of the target, never less than the final
+minute.
+
+**The provider** (`src/state/WorkspaceProvider.tsx`)
+
+Same exported surface, different machinery. Every action writes through the
+source and patches the cache first, so the inbox still answers at keyboard speed
+over a network, and rolls back with the server's own message when a write is
+refused — which is what a viewer trying to assign actually gets from RLS.
+`CURRENT_AGENT = 'Alex A.'` is gone: "assign to me" now means the signed-in
+user, taken from their membership's `display_name`, and the sandbox keeps the
+demo's own name. Realtime is wired where the source has it: `postgres_changes`
+on conversations, messages and `sla_state`, filtered to the workspace, invalidating
+the inbox query.
+
+**Two schema additions**
+
+- `conversations.awaiting_since` (`20260902000100_awaiting_since.sql`): when the
+  customer started waiting, maintained by the message trigger — set by the oldest
+  unanswered inbound, cleared by an agent's reply, untouched by a rule event. The
+  queue's "longest wait first" is now an indexed `order by` rather than something
+  the browser works out from a string.
+- `conversation_overview` and `policy_overview` (`20260902000200_views.sql`): one
+  query per screen instead of six stitched together in the browser, both declared
+  `security_invoker` so the base tables' policies still apply as the caller.
+
+**Loading, empty and error states**
+
+`EmptyState` and `SkeletonLoader` existed and were never used, still styled for
+the design this product had before the redesign. Both rewritten to the current
+system and wired into the inbox list, the queue table, the thread and the policy
+list, with the three states kept distinct: still loading, loaded and genuinely
+empty, and failed — a reader can tell which is which. The sidebar now shows no
+count at all while the inbox loads, rather than a zero that reads as "nothing is
+waiting".
+
+**Honest gaps**
+
+- Reports still read demo figures from `src/content/workspace.ts`. No query
+  computes those aggregates yet and plan.md leaves them to a later phase.
+- A policy's conditions are edited as prose on the Settings screen, and nothing
+  parses prose back into the jsonb the server matches on, so a real workspace
+  saves names and targets and keeps its conditions. The targets are the part that
+  matters today, and they round-trip through `parseTarget`.
+- The customer record has no order detail against real data: there is no orders
+  table, because order history belongs to whatever commerce system a workspace
+  runs and nothing has connected one.
+- `/example` resets on reload. It is a demo, and a shared mutable one would be
+  worse.
+
+**Tests** — 149 client (up from 68: the mapper, the provider's optimistic paths
+and rollbacks, the Supabase source against a fake client, and the sandbox/real
+source selection), 108 database (up from 97: the queue clock and the views'
+tenancy), 82 server unchanged, 15 e2e. `src/data/**` carries its own coverage
+floor at 90/85/90/90.
+
+The client suite also had to be told that the screens are asynchronous now:
+tests wait for the first row instead of asserting against the first paint, and
+the runner is capped at two workers because four cores could not start more
+without timing out.
+
+---
+
 ## 2026-09-01 — Phase 2: the data model and the service behind it
 
 The whole of plan.md phase 2 except the parts that need a hosted Supabase project

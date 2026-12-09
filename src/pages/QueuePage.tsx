@@ -2,7 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { agentLoad, queueContext } from '../content/workspace';
-import { useWorkspace, waitingSeconds, CURRENT_AGENT } from '../state/workspace-context';
+import { useWorkspace, waitingSeconds } from '../state/workspace-context';
+import { EmptyState } from '../components/EmptyState';
 import { toCsv, downloadCsv } from '../lib/csv';
 import type { CsvColumn } from '../lib/csv';
 import type { Conversation } from '../types';
@@ -18,8 +19,17 @@ const COLUMNS: CsvColumn<Conversation>[] = [
 
 /* 1c — one table, sorted by who has waited longest. */
 export const QueuePage = () => {
-    const { conversations, assign, takeNext, assignAllUnassigned, nextUnassigned, setActiveId } =
-        useWorkspace();
+    const {
+        conversations,
+        assign,
+        takeNext,
+        assignAllUnassigned,
+        nextUnassigned,
+        setActiveId,
+        currentAgent,
+        loading,
+        error,
+    } = useWorkspace();
     const [unassignedOnly, setUnassignedOnly] = useState(false);
     const navigate = useNavigate();
 
@@ -43,7 +53,7 @@ export const QueuePage = () => {
         { label: 'Compliance today', value: queueContext.complianceToday },
     ];
 
-    const openConversation = (id: number) => {
+    const openConversation = (id: string) => {
         setActiveId(id);
         navigate('/example');
     };
@@ -150,59 +160,100 @@ export const QueuePage = () => {
                                 </tr>
                             </thead>
                             <tbody>
-                                {rows.map((row) => (
-                                    <tr
-                                        key={row.id}
-                                        className="border-b align-top transition-colors hover:bg-neutral-200/40 rule-soft"
-                                    >
-                                        <th scope="row" className="py-3 pr-4 text-left font-normal">
-                                            <button
-                                                type="button"
-                                                onClick={() => openConversation(row.id)}
-                                                className="text-left underline-offset-2 hover:underline"
-                                            >
-                                                <span className="block font-heading text-[16px] font-semibold text-ink">
-                                                    {row.name}
-                                                </span>
-                                                {row.note && (
-                                                    <span className="block text-[12px] text-neutral-600">
-                                                        {row.note}
-                                                    </span>
-                                                )}
-                                            </button>
-                                        </th>
-                                        <td className="py-3 pr-4 text-[14px] text-neutral-700">
-                                            {row.channel}
-                                        </td>
-                                        <td className="py-3 pr-4 text-[14px] text-ink">{row.subject}</td>
-                                        <td className="py-3 pr-4 text-[13px] text-neutral-600">
-                                            {row.policy}
-                                        </td>
-                                        <td className="py-3 pr-4 text-right">
-                                            <span className={`sla sla-${row.state}`}>
-                                                <span>{row.waiting}</span>
-                                            </span>
-                                        </td>
-                                        <td className="py-3 text-right">
-                                            {row.assignee ? (
-                                                <span className="text-[14px] text-neutral-700">
-                                                    {row.assignee}
-                                                </span>
-                                            ) : (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                        assign(row.id, CURRENT_AGENT);
-                                                        toast(`${row.name} assigned to you`);
-                                                    }}
-                                                    className="btn btn-secondary px-3 py-1 text-[13px]"
-                                                >
-                                                    Assign
-                                                </button>
-                                            )}
+                                {loading && (
+                                    <tr>
+                                        <td
+                                            colSpan={6}
+                                            className="py-10 text-center text-[14px] text-neutral-600"
+                                        >
+                                            Loading the queue…
                                         </td>
                                     </tr>
-                                ))}
+                                )}
+
+                                {!loading && error && (
+                                    <tr>
+                                        <td colSpan={6}>
+                                            <EmptyState
+                                                title="The queue did not load"
+                                                description={error.message}
+                                            />
+                                        </td>
+                                    </tr>
+                                )}
+
+                                {!loading && !error && rows.length === 0 && (
+                                    <tr>
+                                        <td colSpan={6}>
+                                            <EmptyState
+                                                title={
+                                                    open.length === 0 ? 'Nothing open' : 'Nothing unassigned'
+                                                }
+                                                description={
+                                                    open.length === 0
+                                                        ? 'Every conversation is resolved or snoozed. The queue fills up as customers write in.'
+                                                        : 'Every open conversation has an owner.'
+                                                }
+                                            />
+                                        </td>
+                                    </tr>
+                                )}
+
+                                {!loading &&
+                                    !error &&
+                                    rows.map((row) => (
+                                        <tr
+                                            key={row.id}
+                                            className="border-b align-top transition-colors hover:bg-neutral-200/40 rule-soft"
+                                        >
+                                            <th scope="row" className="py-3 pr-4 text-left font-normal">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openConversation(row.id)}
+                                                    className="text-left underline-offset-2 hover:underline"
+                                                >
+                                                    <span className="block font-heading text-[16px] font-semibold text-ink">
+                                                        {row.name}
+                                                    </span>
+                                                    {row.note && (
+                                                        <span className="block text-[12px] text-neutral-600">
+                                                            {row.note}
+                                                        </span>
+                                                    )}
+                                                </button>
+                                            </th>
+                                            <td className="py-3 pr-4 text-[14px] text-neutral-700">
+                                                {row.channel}
+                                            </td>
+                                            <td className="py-3 pr-4 text-[14px] text-ink">{row.subject}</td>
+                                            <td className="py-3 pr-4 text-[13px] text-neutral-600">
+                                                {row.policy}
+                                            </td>
+                                            <td className="py-3 pr-4 text-right">
+                                                <span className={`sla sla-${row.state}`}>
+                                                    <span>{row.waiting}</span>
+                                                </span>
+                                            </td>
+                                            <td className="py-3 text-right">
+                                                {row.assignee ? (
+                                                    <span className="text-[14px] text-neutral-700">
+                                                        {row.assignee}
+                                                    </span>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            assign(row.id, currentAgent);
+                                                            toast(`${row.name} assigned to you`);
+                                                        }}
+                                                        className="btn btn-secondary px-3 py-1 text-[13px]"
+                                                    >
+                                                        Assign
+                                                    </button>
+                                                )}
+                                            </td>
+                                        </tr>
+                                    ))}
                             </tbody>
                         </table>
                         <p className="mt-4 text-[13px] text-neutral-600">

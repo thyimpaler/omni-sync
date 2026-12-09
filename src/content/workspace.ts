@@ -1,10 +1,15 @@
 /**
- * Demo data for the workspace screens, taken from the 1c–1f artboards in
- * design/industry-tokens.md. Kept out of the components so the screens stay
- * about layout and the numbers stay easy to change.
+ * Copy and demo figures for the workspace screens, taken from the 1c–1f
+ * artboards in design/industry-tokens.md.
+ *
+ * What lives here is either fixed copy (tab names, the onboarding steps) or
+ * report figures that are still demo data — Reports reads aggregates no query
+ * computes yet, and `plan.md` leaves that to a later phase. The workspace's
+ * own state (conversations, policies, escalation switches) moved to
+ * `src/data/seed/`, behind a `WorkspaceSource`.
  */
 
-import type { HourBar, MissedAction, OnboardingChannel, OnboardingStep, Policy } from '../types';
+import type { HourBar, OnboardingChannel, OnboardingStep } from '../types';
 
 /* — 1c Queue & assignment — */
 
@@ -88,54 +93,6 @@ export const topSubjects = [
 /* — 1f Settings — */
 
 export const settingsTabs = ['Targets', 'Business hours', 'Saved replies', 'Notifications', 'Team'];
-
-export const policies: Policy[] = [
-    {
-        n: '01',
-        name: 'VIP customers',
-        condition: 'Tagged VIP, or lifetime spend over £1,000',
-        target: '5 min',
-        resolution: '4 hours',
-        escalates: 'Support lead',
-        applies: 'both channels',
-    },
-    {
-        n: '02',
-        name: 'Delivery problems',
-        condition: 'Message contains "late", "not arrived", "where is", "tracking"',
-        target: '10 min',
-        resolution: '8 hours',
-        escalates: 'Alex A.',
-        applies: 'both channels',
-    },
-    {
-        n: '03',
-        name: 'Everything else',
-        condition: 'Default policy, cannot be deleted',
-        target: '15 min',
-        resolution: null,
-        escalates: null,
-        applies: null,
-    },
-];
-
-export const missedActions: MissedAction[] = [
-    {
-        title: 'Move to the top of the queue',
-        note: 'Every agent sees it first, regardless of assignment',
-        on: true,
-    },
-    {
-        title: 'Notify the escalation contact',
-        note: 'Email and in-app, once per conversation',
-        on: true,
-    },
-    {
-        title: 'Send a holding message to the customer',
-        note: 'Off — customers on this workspace prefer silence to autoreplies',
-        on: false,
-    },
-];
 
 export const policyEffect = {
     headline: "Applied to August's traffic, these targets would have been met on 94.2% of conversations.",

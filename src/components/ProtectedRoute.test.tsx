@@ -27,6 +27,7 @@ const membership = (role: MembershipRole): Membership => ({
     workspaceName: 'Northfield Supply Co.',
     workspaceSlug: 'northfield',
     role,
+    displayName: 'Alex A.',
 });
 
 const auth = (overrides: Partial<AuthValue>): AuthValue => ({

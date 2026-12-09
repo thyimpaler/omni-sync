@@ -47,7 +47,7 @@ function App() {
                         <Route path="/terms" element={<LegalPage doc="terms" />} />
                         <Route path="/cookies" element={<LegalPage doc="cookies" />} />
                         <Route path="/setup" element={<OnboardingPage />} />
-                        <Route path="/example/*" element={<DashboardPage />} />
+                        <Route path="/example/*" element={<DashboardPage sandbox />} />
                         <Route path="*" element={<NotFoundPage />} />
                     </Routes>
                 </Suspense>

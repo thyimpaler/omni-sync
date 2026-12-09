@@ -18,6 +18,12 @@ export interface Membership {
     workspaceName: string;
     workspaceSlug: string;
     role: MembershipRole;
+    /**
+     * What this workspace calls the user. Conversations are assigned to a
+     * name, and this is the one the database stores, so the inbox and the
+     * assignment agree.
+     */
+    displayName: string | null;
 }
 
 /** How a conversation's wait time reads: value, never colour. */
@@ -29,7 +35,7 @@ export type ConversationStatus = 'open' | 'snoozed' | 'resolved';
 export type MessageSender = 'customer' | 'agent' | 'rule';
 
 export interface Message {
-    id: number;
+    id: string;
     sender: MessageSender;
     /** Wall-clock time as shown in the thread gutter, e.g. "11:05". */
     time: string;
@@ -66,7 +72,8 @@ export interface RecentConversation {
 }
 
 export interface Conversation {
-    id: number;
+    /** The database's uuid; a seeded string in the sandbox workspace. */
+    id: string;
     name: string;
     /** Secondary line in the queue, e.g. "VIP · 11 orders". */
     note: string | null;
@@ -115,20 +122,31 @@ export interface CannedReply {
 /** What `WorkspaceProvider` exposes. Phase 3 swaps the implementation, not this. */
 export interface WorkspaceValue {
     conversations: Conversation[];
-    activeId: number;
-    setActiveId: (id: number) => void;
-    assign: (id: number, agent: string | null) => void;
-    snooze: (id: number) => void;
-    resolve: (id: number) => void;
-    reopen: (id: number) => void;
+    /** '' before the first conversation loads, or when there are none. */
+    activeId: string;
+    setActiveId: (id: string) => void;
+    assign: (id: string, agent: string | null) => void;
+    snooze: (id: string) => void;
+    resolve: (id: string) => void;
+    reopen: (id: string) => void;
     takeNext: () => Conversation | null;
     nextUnassigned: Conversation | null;
     assignAllUnassigned: () => void;
-    sendReply: (id: number, text: string) => void;
+    sendReply: (id: string, text: string) => void;
     policies: Policy[];
     savePolicies: (next: Policy[]) => void;
     missedActions: MissedAction[];
     toggleMissedAction: (title: string) => void;
+
+    /** Who "assign to me" means: the session user, or the sandbox's own agent. */
+    currentAgent: string;
+    /** The sandbox refuses to send to a real customer, and says so. */
+    readOnly: boolean;
+    /** Every list needs all three, so the provider reports all three. */
+    loading: boolean;
+    error: Error | null;
+    /** Mutations in flight, so a screen can disable an action mid-write. */
+    saving: boolean;
 }
 
 /** Reports: how a given hour's bar reads against its target. */

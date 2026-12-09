@@ -16,6 +16,3 @@ export const waitingSeconds = (waiting: string | null | undefined): number => {
     if (minutes === undefined || Number.isNaN(minutes)) return -1;
     return minutes * 60 + (Number.isNaN(seconds ?? NaN) ? 0 : (seconds ?? 0));
 };
-
-/** The demo's own agent, used wherever "assign to me" is meant. */
-export const CURRENT_AGENT = 'Alex A.';

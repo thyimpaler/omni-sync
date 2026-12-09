@@ -207,3 +207,58 @@ describe('cross-workspace references', () => {
         expect(message).toMatch(/not a member of workspace/i);
     });
 });
+
+/**
+ * Views are the easy place to lose this. A view without security_invoker runs
+ * as its owner, so every policy underneath it is bypassed and one query hands
+ * over every workspace. These tests fail if that ever happens.
+ */
+describe('the screens read through views, which are scoped too', () => {
+    const views = ['conversation_overview', 'policy_overview'];
+
+    it.each(views)('%s runs as the caller, not as its owner', async (view) => {
+        const [row] = await db.query<{ reloptions: string[] | null }>(
+            service,
+            `select c.reloptions
+             from pg_class c
+             join pg_namespace n on n.oid = c.relnamespace
+             where n.nspname = 'public' and c.relname = $1`,
+            [view]
+        );
+        expect(row!.reloptions ?? []).toContain('security_invoker=true');
+    });
+
+    it.each(views)('%s shows a member their own workspace and nothing else', async (view) => {
+        const mine = await db.query<{ workspace_id: string }>(
+            asUser(s.a.agent),
+            `select workspace_id from ${view}`
+        );
+
+        expect(mine.length).toBeGreaterThan(0);
+        expect(mine.every((row) => row.workspace_id === s.a.id)).toBe(true);
+    });
+
+    it.each(views)('%s is closed to anonymous callers', async (view) => {
+        const message = await denied(db.query(anon, `select * from ${view}`));
+        expect(message).toMatch(/permission denied/i);
+    });
+
+    it('reports the wait and the clock the inbox sorts by', async () => {
+        const [row] = await db.query<{
+            awaiting_since: Date | null;
+            first_response_due_at: Date | null;
+            last_message_body: string | null;
+            previous_conversations: string;
+        }>(
+            asUser(s.a.agent),
+            `select awaiting_since, first_response_due_at, last_message_body, previous_conversations
+             from conversation_overview
+             where id = $1`,
+            [s.a.conversationId]
+        );
+
+        expect(row!.first_response_due_at).not.toBeNull();
+        expect(row!.last_message_body).toBeTruthy();
+        expect(Number(row!.previous_conversations)).toBe(0);
+    });
+});

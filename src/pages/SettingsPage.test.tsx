@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, expect, it } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithWorkspace } from '../test/utils';
 import { SettingsPage } from './SettingsPage';
@@ -17,7 +17,7 @@ describe('SettingsPage', () => {
         const user = userEvent.setup();
         renderWithWorkspace(<SettingsPage />);
 
-        await user.click(screen.getAllByRole('button', { name: 'Edit' })[0]!);
+        await user.click((await screen.findAllByRole('button', { name: 'Edit' }))[0]!);
         const target = screen.getByLabelText(/first response/i);
         await user.clear(target);
         await user.type(target, '3 min');
@@ -27,7 +27,7 @@ describe('SettingsPage', () => {
         expect(save).toBeEnabled();
 
         await user.click(save);
-        expect(screen.queryByText(/unsaved changes/i)).not.toBeInTheDocument();
+        await waitFor(() => expect(screen.queryByText(/unsaved changes/i)).not.toBeInTheDocument());
         expect(screen.getByText('3 min')).toBeInTheDocument();
     });
 
@@ -35,7 +35,7 @@ describe('SettingsPage', () => {
         const user = userEvent.setup();
         renderWithWorkspace(<SettingsPage />);
 
-        await user.click(screen.getAllByRole('button', { name: 'Edit' })[0]!);
+        await user.click((await screen.findAllByRole('button', { name: 'Edit' }))[0]!);
         const name = screen.getByLabelText(/policy name/i);
         await user.clear(name);
         await user.type(name, 'Renamed');
@@ -50,6 +50,7 @@ describe('SettingsPage', () => {
         const user = userEvent.setup();
         renderWithWorkspace(<SettingsPage />);
 
+        await screen.findAllByRole('button', { name: 'Edit' });
         await user.click(screen.getByRole('button', { name: /add a policy/i }));
 
         const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
@@ -61,7 +62,7 @@ describe('SettingsPage', () => {
         const user = userEvent.setup();
         renderWithWorkspace(<SettingsPage />);
 
-        const holding = screen.getByRole('switch', { name: /holding message/i });
+        const holding = await screen.findByRole('switch', { name: /holding message/i });
         expect(holding).toHaveAttribute('aria-checked', 'false');
 
         await user.click(holding);

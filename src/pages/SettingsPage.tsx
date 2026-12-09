@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import toast from 'react-hot-toast';
 import { settingsTabs, policyEffect, recentChanges } from '../content/workspace';
 import { useWorkspace } from '../state/workspace-context';
+import { EmptyState } from '../components/EmptyState';
 import type { Policy } from '../types';
 
 const blankPolicy = (index: number): Policy => ({
@@ -16,17 +17,19 @@ const blankPolicy = (index: number): Policy => ({
 
 /* 1f — response targets and routing rules. */
 export const SettingsPage = () => {
-    const { policies, savePolicies, missedActions, toggleMissedAction } = useWorkspace();
+    const { policies, savePolicies, missedActions, toggleMissedAction, loading, error } = useWorkspace();
     const [tab, setTab] = useState('Targets');
     const [draft, setDraft] = useState(policies);
     const [saved, setSaved] = useState(policies);
     const [editing, setEditing] = useState<string | null>(null);
 
     // Reset the draft when the saved policies change, adjusting state during
-    // render rather than in an effect (no second render pass).
+    // render rather than in an effect (no second render pass). Edits in
+    // progress survive: a refetch landing while someone is typing a target
+    // must not wipe the form under them.
     if (saved !== policies) {
         setSaved(policies);
-        setDraft(policies);
+        if (JSON.stringify(draft) === JSON.stringify(saved)) setDraft(policies);
     }
 
     const dirty = JSON.stringify(draft) !== JSON.stringify(policies);
@@ -97,6 +100,24 @@ export const SettingsPage = () => {
                                     A conversation takes the first policy whose conditions match, read top to
                                     bottom.
                                 </p>
+
+                                {loading && (
+                                    <p className="mt-6 text-[14px] text-neutral-600">Loading the policies…</p>
+                                )}
+
+                                {!loading && error && (
+                                    <EmptyState
+                                        title="The policies did not load"
+                                        description={error.message}
+                                    />
+                                )}
+
+                                {!loading && !error && draft.length === 0 && (
+                                    <EmptyState
+                                        title="No policies yet"
+                                        description="Add one to start holding this workspace to a response target."
+                                    />
+                                )}
 
                                 <ul className="mt-6">
                                     {draft.map((policy) => {

@@ -48,17 +48,16 @@ test.describe('workspace', () => {
     test('assigning in the queue moves the sidebar counts', async ({ page }) => {
         await page.goto('/example/queue');
 
-        const unassignedBefore = await page
-            .getByRole('listitem')
-            .filter({ hasText: 'Unassigned' })
-            .innerText();
-        await page.getByRole('button', { name: 'Assign' }).first().click();
-        const unassignedAfter = await page
-            .getByRole('listitem')
-            .filter({ hasText: 'Unassigned' })
-            .innerText();
+        // The counts arrive with the data, so wait for a real one: the sidebar
+        // shows no number at all until it has something true to show.
+        const unassigned = page.getByRole('listitem').filter({ hasText: 'Unassigned' });
+        await expect(unassigned).toHaveText(/Unassigned\s*[1-9]/);
+        const unassignedBefore = await unassigned.innerText();
 
-        expect(unassignedAfter).not.toBe(unassignedBefore);
+        // One row's own button, not the "Assign all" in the header.
+        await page.getByRole('row').getByRole('button', { name: 'Assign', exact: true }).first().click();
+
+        await expect(unassigned).not.toHaveText(unassignedBefore);
     });
 
     test('a reply lands in the thread and stops the clock', async ({ page }) => {

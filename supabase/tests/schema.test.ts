@@ -235,3 +235,119 @@ describe('updated_at', () => {
         expect(after!.updated_at.getTime()).toBeGreaterThan(before!.updated_at.getTime());
     });
 });
+
+describe('the queue clock', () => {
+    it('starts when the customer writes and stops when an agent replies', async () => {
+        const conversationId = await newConversation('who is waiting');
+
+        await db.query(
+            service,
+            `insert into messages (workspace_id, conversation_id, direction, body, sent_at)
+             values ($1, $2, 'inbound', 'Hello?', now() - interval '20 minutes')`,
+            [s.a.id, conversationId]
+        );
+
+        const [waiting] = await db.query<{ awaiting_since: Date | null }>(
+            service,
+            'select awaiting_since from conversations where id = $1',
+            [conversationId]
+        );
+        expect(waiting!.awaiting_since).not.toBeNull();
+
+        await db.query(
+            service,
+            `insert into messages (workspace_id, conversation_id, direction, sender_id, body)
+             values ($1, $2, 'outbound', $3, 'On it.')`,
+            [s.a.id, conversationId, s.a.agent]
+        );
+
+        const [answered] = await db.query<{ awaiting_since: Date | null }>(
+            service,
+            'select awaiting_since from conversations where id = $1',
+            [conversationId]
+        );
+        expect(answered!.awaiting_since).toBeNull();
+    });
+
+    it('keeps the oldest unanswered message as the start of the wait', async () => {
+        // Two messages in a row with no reply: the queue should show the wait
+        // from the first, not the most recent.
+        const conversationId = await newConversation('two messages, no reply');
+        const first = new Date(Date.now() - 30 * 60_000);
+
+        for (const [index, sentAt] of [first, new Date(Date.now() - 60_000)].entries()) {
+            await db.query(
+                service,
+                `insert into messages (workspace_id, conversation_id, direction, body, sent_at)
+                 values ($1, $2, 'inbound', $3, $4)`,
+                [s.a.id, conversationId, `message ${index}`, sentAt]
+            );
+        }
+
+        const [row] = await db.query<{ awaiting_since: Date }>(
+            service,
+            'select awaiting_since from conversations where id = $1',
+            [conversationId]
+        );
+        expect(row!.awaiting_since).toEqual(first);
+    });
+
+    it('restarts when the customer writes again after a reply', async () => {
+        const conversationId = await newConversation('answered, then asked again');
+
+        await db.query(
+            service,
+            `insert into messages (workspace_id, conversation_id, direction, body, sent_at)
+             values ($1, $2, 'inbound', 'First question', now() - interval '1 hour')`,
+            [s.a.id, conversationId]
+        );
+        await db.query(
+            service,
+            `insert into messages (workspace_id, conversation_id, direction, sender_id, body, sent_at)
+             values ($1, $2, 'outbound', $3, 'Answered.', now() - interval '50 minutes')`,
+            [s.a.id, conversationId, s.a.agent]
+        );
+
+        const secondQuestion = new Date(Date.now() - 5 * 60_000);
+        await db.query(
+            service,
+            `insert into messages (workspace_id, conversation_id, direction, body, sent_at)
+             values ($1, $2, 'inbound', 'One more thing', $3)`,
+            [s.a.id, conversationId, secondQuestion]
+        );
+
+        const [row] = await db.query<{ awaiting_since: Date; first_response_at: Date }>(
+            service,
+            'select awaiting_since, first_response_at from conversations where id = $1',
+            [conversationId]
+        );
+        // The first response still counts as given; the wait is the new one.
+        expect(row!.first_response_at).not.toBeNull();
+        expect(row!.awaiting_since).toEqual(secondQuestion);
+    });
+
+    it('is left alone by a rule event written into the thread', async () => {
+        const conversationId = await newConversation('a rule fires');
+        const askedAt = new Date(Date.now() - 10 * 60_000);
+
+        await db.query(
+            service,
+            `insert into messages (workspace_id, conversation_id, direction, body, sent_at)
+             values ($1, $2, 'inbound', 'Where is it?', $3)`,
+            [s.a.id, conversationId, askedAt]
+        );
+        await db.query(
+            service,
+            `insert into messages (workspace_id, conversation_id, direction, body)
+             values ($1, $2, 'system', 'Priority raised to High.')`,
+            [s.a.id, conversationId]
+        );
+
+        const [row] = await db.query<{ awaiting_since: Date }>(
+            service,
+            'select awaiting_since from conversations where id = $1',
+            [conversationId]
+        );
+        expect(row!.awaiting_since).toEqual(askedAt);
+    });
+});

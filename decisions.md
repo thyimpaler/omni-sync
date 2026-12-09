@@ -8,6 +8,115 @@ Status values: **active**, **superseded**, **revisit**.
 
 ---
 
+## 31. `/example` is a real implementation, not a mocked one
+
+**2026-09-02 · active**
+
+The public demo runs on `createSandboxSource()`: an in-memory `WorkspaceSource`
+seeded from `src/data/seed/`, built fresh per visit, serving the view model
+directly. It satisfies the same interface as the Postgres-backed source, so the
+demo exercises the real provider, the real query keys and the real optimistic
+updates.
+
+**Why.** The alternative was to point `/example` at a seeded real workspace,
+which would mean a hosted project, a session for every anonymous visitor, and a
+public database that strangers can write to. The demo is a sales surface: it has
+to load with no account, survive being poked at, and show the exact figures the
+design specified. Keeping it as a source rather than a special case in the
+provider also means the screens have no demo branch in them at all.
+
+**Cost.** Two implementations of one interface, and a seed that can drift from
+what the schema would actually produce. The mapper tests pin the real shape and
+the e2e flows pin the demo's, which is the best available substitute for one
+code path. Reload resets the demo: deliberate, but it will surprise someone.
+
+## 30. The browser never computes an SLA target, only reads one
+
+**2026-09-02 · active**
+
+`src/data/map.ts` derives every SLA pill and every wait time from columns the
+server owns: `conversations.awaiting_since` and `sla_state.due_at`,
+`satisfied_at`, `breached_at`. The only judgement it makes is cosmetic — how
+near a due time counts as a warning, which is the last quarter of the target and
+never less than the final minute.
+
+**Why.** plan.md's first constraint is that the clock is server-side, and a
+browser that recomputes it will disagree with it: a different clock, a different
+time zone, no idea when the workspace is closed. Reading `due_at` means an
+agent's screen and the escalation that fires behind it are the same statement.
+The one exception is that the pill shows a breach as soon as `due_at` has passed,
+without waiting for the worker's sweep to stamp `breached_at` — later than the
+truth would be worse than early.
+
+**Cost.** A clock rendered from a timestamp does not tick on its own; it moves
+when the query refetches. Nobody has asked for a live countdown yet, and when
+they do it is a `setInterval` over the same `due_at`, not a second source of
+truth.
+
+## 29. The queue's wait time is a column, not a derivation
+
+**2026-09-02 · active**
+
+`conversations.awaiting_since` is set by the trigger that handles every message:
+the oldest inbound message with no reply after it sets it, an agent's reply
+clears it, a rule event leaves it alone.
+
+**Why.** "Sorted by who has waited longest" is the product, and the existing
+timestamps could not answer it. `first_inbound_at` stops being true the moment a
+thread is answered and the customer writes again; `last_message_at` moves when
+we reply, which would reward ignoring people. Both would have forced the sort
+into the browser, over whatever subset of rows it happened to have. A column
+means the database does the ordering, with an index for it.
+
+**Cost.** One more piece of state the trigger has to keep right, which is why
+there are four tests on it, including the answered-then-asked-again case that
+the old timestamps got wrong.
+
+## 28. The screens read through views, with security_invoker
+
+**2026-09-02 · active**
+
+`conversation_overview` and `policy_overview` assemble what a screen needs — the
+conversation, its customer, channel and policy, its first-response clock, its
+last message, how many previous conversations that customer has had — in one
+query, declared `with (security_invoker = true)`.
+
+**Why.** The alternative is six REST reads stitched together in the browser, which
+is slower and puts the tenancy rules somewhere they can be got wrong. The flag is
+the whole point: a view without it runs with its owner's rights, silently
+bypassing every policy underneath and handing one workspace's member the lot.
+`supabase/tests/tenancy.test.ts` asserts the option is present on both views,
+reads them as a member of each workspace, and refuses them to anon — so the day
+someone recreates a view without the flag, the suite fails rather than the
+product leaks.
+
+**Cost.** Two more objects to keep in step with the tables beneath them, and a
+view cannot be written through, so the writes go to the tables directly.
+
+## 27. The provider changed its internals, not its surface
+
+**2026-09-02 · active**
+
+`WorkspaceProvider` now holds react-query queries and mutations over a
+`WorkspaceSource` instead of `useState` over a seed. `assign`, `snooze`,
+`resolve`, `reopen`, `sendReply`, `savePolicies` and `toggleMissedAction` keep
+the names and signatures the screens were built against; every one of them
+applies its change to the cache first and rolls it back with a message if the
+write is refused.
+
+**Why.** plan.md's rule for this phase was that the screens must not change when
+the data becomes real, and the test of it was that the phase 1 Playwright flows
+still pass. Optimistic updates are not a flourish here: the inbox is a
+keyboard-speed screen, and an agent who waits for a round trip before seeing a
+conversation assigned will stop using the queue. Rolling back matters more — a
+screen that keeps showing a reply the server refused is lying about having
+messaged a customer.
+
+**Cost.** Every action is now two statements of truth that have to agree: the
+optimistic patch in the provider and the write in the source. They are tested
+together (`WorkspaceProvider.test.tsx` holds a write open, refuses another, and
+checks what the screen says in each case), but they can still drift.
+
 ## 26. The tenancy tests run against Postgres in WebAssembly
 
 **2026-09-01 · active**
@@ -445,6 +554,12 @@ the same text. Unused files invite accidental reuse and hide what is live.
 **Cost.** Recovering deleted work means rewriting it. Retained deliberately:
 `ProtectedRoute.jsx`, `EmptyState.jsx`, `SkeletonLoader.jsx` and
 `useConversations.js` — currently unused, but scaffolding the product phase needs.
+
+**2026-09-02.** That bet paid off for three of the four. `ProtectedRoute` became
+the session gate in phase 2; `EmptyState` and `SkeletonLoader` are wired into
+every list in phase 3. `useConversations.ts` was deleted — its sample-data
+fallback was the opposite of what the product needed, and its `postgres_changes`
+subscription now lives in `src/data/supabase-source.ts`, scoped to a workspace.
 
 ---
 

@@ -9,10 +9,13 @@ uncomfortable to ignore. Urgency is carried by value rather than colour — a br
 target renders as a solid block, a warning as a pale tint, on track as plain type — so
 it survives greyscale, print and colour blindness.
 
-> **Status: screens run on demo data; the backend exists but is not wired to them
-> yet.** The schema, its row-level security and the Node service are built and
-> tested ([plan.md](plan.md) phase 2). What the screens read is still the
-> in-memory seed, and a reload still resets it — connecting the two is phase 3.
+> **Status: the screens read real data when there is a real workspace to read.**
+> The schema, its row-level security and the Node service are built and tested,
+> and the screens now go through a data layer with two implementations
+> ([plan.md](plan.md) phases 2 and 3): Postgres for a signed-in member, and an
+> in-memory sandbox for the public demo at `/example`, which needs no account and
+> resets on reload. Reports still show demo figures — no query computes those
+> aggregates yet.
 
 ## Running it
 
@@ -48,9 +51,11 @@ src/
                 three inbox panes (Sidebar, ConversationList, ChatWindow)
   pages/        One file per route, marketing and product
   state/        WorkspaceProvider — the conversations, policies and actions that
-                the inbox, queue and sidebar all share
-  hooks/        useConversations, useMembership
-  content/      Copy and demo data, kept out of the components
+                the inbox, queue and sidebar all share, over a WorkspaceSource
+  data/         The seam: the source interface, the Postgres and sandbox
+                implementations, the row-to-view-model mapper, and the seed
+  hooks/        useMembership — which workspaces you are in, and in what role
+  content/      Copy and the report figures that are still demo data
   lib/          env, supabase (lazily loaded), seo, csv, roles
   index.css     The design system: tokens, .btn / .input / .tag / .sla utilities
 supabase/       Migrations, and the tests that prove the tenancy rules
@@ -63,7 +68,9 @@ design/         The design system extracted from the source mockups
 Three pieces, and a rule about each:
 
 - **The client** renders and acts. It never computes an SLA clock and never
-  reaches a customer directly.
+  reaches a customer directly. Screens talk to `WorkspaceProvider`, which talks
+  to a `WorkspaceSource` — Postgres or the sandbox — so no screen knows which
+  one it is reading ([src/data](src/data)).
 - **Postgres** is the tenancy boundary. Every tenant row carries a
   `workspace_id`, row-level security scopes it to your memberships, and
   `sla_state` is readable but not writable from a browser.

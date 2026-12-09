@@ -1,13 +1,19 @@
 /**
- * The workspace's conversations — one source of truth for both the inbox (1a)
- * and the queue table (1c), which previously carried separate copies of the
- * same people. Shaped from the design's demo data.
+ * Seed data, not runtime state.
+ *
+ * The sandbox workspace behind `/example` is built from this, and the tests use
+ * it as a factory. Nothing in the app reads it directly any more: screens go
+ * through `WorkspaceProvider`, which asks whichever `WorkspaceSource` is in
+ * play — this seed for the public demo, Postgres for a real workspace.
+ *
+ * It stays in the view model's own shape rather than the database's, so the
+ * demo renders exactly what the design file specified, down to the wait times.
  */
-import type { CannedReply, Conversation } from '../types';
+import type { Conversation } from '../../types';
 
 export const conversations: Conversation[] = [
     {
-        id: 1,
+        id: '1',
         name: 'Amanda Smith',
         note: 'VIP · 11 orders',
         channel: 'WhatsApp',
@@ -23,31 +29,31 @@ export const conversations: Conversation[] = [
         previousConversations: 4,
         messages: [
             {
-                id: 1,
+                id: '1',
                 sender: 'customer',
                 time: '10:59',
                 text: 'Where is my package?? It was due yesterday and nobody has told me anything.',
             },
             {
-                id: 2,
+                id: '2',
                 sender: 'customer',
                 time: '11:01',
                 text: 'Order 204118. I have been a customer for three years, this is the first time.',
             },
             {
-                id: 3,
+                id: '3',
                 sender: 'rule',
                 time: '11:02',
                 rule: 'VIP + delivery keyword',
                 text: 'Priority raised to High. Target first response reduced to 5 minutes.',
             },
             {
-                id: 4,
+                id: '4',
                 sender: 'agent',
                 time: '11:05',
                 text: 'Amanda, I am sorry — I can see 204118 was scanned into the Leeds depot and stopped there. I am dispatching a replacement today on next-day, no charge.',
             },
-            { id: 5, sender: 'customer', time: '11:06', text: 'Oh thank you. That is a relief.' },
+            { id: '5', sender: 'customer', time: '11:06', text: 'Oh thank you. That is a relief.' },
         ],
         customer: { since: 'Mar 2023', orders: 11, lifetime: '£1,842', tags: ['VIP', 'Delivery'] },
         order: {
@@ -70,7 +76,7 @@ export const conversations: Conversation[] = [
         ],
     },
     {
-        id: 2,
+        id: '2',
         name: 'Sarah Jenkins',
         note: 'Return in progress',
         channel: 'WhatsApp',
@@ -86,19 +92,19 @@ export const conversations: Conversation[] = [
         previousConversations: 2,
         messages: [
             {
-                id: 1,
+                id: '1',
                 sender: 'customer',
                 time: '10:42',
                 text: 'I received order #192837 yesterday but the shirt is ripped.',
             },
             {
-                id: 2,
+                id: '2',
                 sender: 'agent',
                 time: '10:45',
                 text: 'Sorry about that, Sarah. Could you send a photo of the damage?',
             },
             {
-                id: 3,
+                id: '3',
                 sender: 'customer',
                 time: '10:47',
                 text: 'Sent. I needed it for an event this weekend — can I get a replacement fast?',
@@ -121,7 +127,7 @@ export const conversations: Conversation[] = [
         recent: [{ subject: 'Where is my order', meta: '2 Aug · resolved in 14m' }],
     },
     {
-        id: 3,
+        id: '3',
         name: 'Elena Rodriguez',
         note: 'Wholesale lead',
         channel: 'WhatsApp',
@@ -137,13 +143,13 @@ export const conversations: Conversation[] = [
         previousConversations: 1,
         messages: [
             {
-                id: 1,
+                id: '1',
                 sender: 'customer',
                 time: '09:00',
                 text: 'Can I get a quote for a bulk order of 50 jackets?',
             },
             {
-                id: 2,
+                id: '2',
                 sender: 'agent',
                 time: '09:12',
                 text: 'Absolutely — what sizes and by when do you need them?',
@@ -160,7 +166,7 @@ export const conversations: Conversation[] = [
         recent: [],
     },
     {
-        id: 4,
+        id: '4',
         name: 'Michael Chen',
         note: null,
         channel: 'Instagram',
@@ -174,7 +180,7 @@ export const conversations: Conversation[] = [
         filters: [],
         phone: '@m.chen',
         previousConversations: 0,
-        messages: [{ id: 1, sender: 'customer', time: '11:04', text: 'Do you ship to Canada?' }],
+        messages: [{ id: '1', sender: 'customer', time: '11:04', text: 'Do you ship to Canada?' }],
         customer: { since: 'First contact', orders: 0, lifetime: '£0', tags: [] },
         order: null,
         sla: {
@@ -186,7 +192,7 @@ export const conversations: Conversation[] = [
         recent: [],
     },
     {
-        id: 5,
+        id: '5',
         name: 'Priya Raman',
         note: null,
         channel: 'Instagram',
@@ -201,7 +207,12 @@ export const conversations: Conversation[] = [
         phone: '@priya.r',
         previousConversations: 3,
         messages: [
-            { id: 1, sender: 'customer', time: '10:38', text: 'Is the ocean blue jacket back in stock yet?' },
+            {
+                id: '1',
+                sender: 'customer',
+                time: '10:38',
+                text: 'Is the ocean blue jacket back in stock yet?',
+            },
         ],
         customer: { since: 'Feb 2024', orders: 6, lifetime: '£690', tags: ['VIP'] },
         order: null,
@@ -214,7 +225,7 @@ export const conversations: Conversation[] = [
         recent: [],
     },
     {
-        id: 6,
+        id: '6',
         name: 'Tomas Berg',
         note: null,
         channel: 'WhatsApp',
@@ -230,7 +241,7 @@ export const conversations: Conversation[] = [
         previousConversations: 1,
         messages: [
             {
-                id: 1,
+                id: '1',
                 sender: 'customer',
                 time: '10:29',
                 text: 'Could you send a copy of the invoice for August?',
@@ -247,7 +258,7 @@ export const conversations: Conversation[] = [
         recent: [],
     },
     {
-        id: 7,
+        id: '7',
         name: 'James Wilson',
         note: null,
         channel: 'Instagram',
@@ -261,7 +272,7 @@ export const conversations: Conversation[] = [
         filters: ['returns'],
         phone: '@jwilson',
         previousConversations: 2,
-        messages: [{ id: 1, sender: 'customer', time: '08:00', text: 'Thanks for the quick refund!' }],
+        messages: [{ id: '1', sender: 'customer', time: '08:00', text: 'Thanks for the quick refund!' }],
         customer: { since: 'Sep 2024', orders: 3, lifetime: '£188', tags: [] },
         order: null,
         sla: {
@@ -272,13 +283,6 @@ export const conversations: Conversation[] = [
         },
         recent: [],
     },
-];
-
-export const cannedReplies: CannedReply[] = [
-    { command: '/refund', label: 'start a refund' },
-    { command: '/quote', label: 'bulk pricing' },
-    { command: '/track', label: 'delivery status' },
-    { command: '/note', label: 'internal' },
 ];
 
 export const agents: string[] = ['Alex A.', 'Priya O.', 'Marcus W.', 'Lena O.'];

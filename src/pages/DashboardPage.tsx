@@ -9,6 +9,7 @@ import { QueuePage } from './QueuePage';
 import { SettingsPage } from './SettingsPage';
 import { TeamPage } from './TeamPage';
 import { WorkspaceProvider } from '../state/WorkspaceProvider';
+import { useWorkspaceSource } from '../data/useWorkspaceSource';
 
 /* flex-1, not w-full: as a flex sibling of the fixed-width sidebar, w-full
    resolved to the whole container width and pushed the customer record off the
@@ -26,19 +27,41 @@ const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
 });
 
-export const DashboardPage = () => (
-    <QueryClientProvider client={queryClient}>
-        <WorkspaceProvider>
-            <div className="flex h-screen w-full overflow-x-auto bg-ground text-ink">
-                <Sidebar />
-                <Routes>
-                    <Route index element={<InboxView />} />
-                    <Route path="queue" element={<QueuePage />} />
-                    <Route path="analytics" element={<AnalyticsPage />} />
-                    <Route path="settings" element={<SettingsPage />} />
-                    <Route path="team" element={<TeamPage />} />
-                </Routes>
+/**
+ * `sandbox` is what `/example` is: the public demo, seeded per visitor, with no
+ * account and no backend behind it. A real workspace reads itself from Postgres
+ * as the signed-in user instead — same screens, same provider, different
+ * source.
+ */
+export const DashboardPage = ({ sandbox = false }: { sandbox?: boolean }) => {
+    const { source, loading } = useWorkspaceSource({ sandbox });
+
+    if (loading) {
+        return (
+            <div className="flex h-screen w-full items-center justify-center bg-ground">
+                <span
+                    className="h-7 w-7 animate-spin rounded-full border-2 border-accent-600 border-t-transparent"
+                    role="status"
+                    aria-label="Opening your workspace"
+                />
             </div>
-        </WorkspaceProvider>
-    </QueryClientProvider>
-);
+        );
+    }
+
+    return (
+        <QueryClientProvider client={queryClient}>
+            <WorkspaceProvider source={source ?? undefined}>
+                <div className="flex h-screen w-full overflow-x-auto bg-ground text-ink">
+                    <Sidebar />
+                    <Routes>
+                        <Route index element={<InboxView />} />
+                        <Route path="queue" element={<QueuePage />} />
+                        <Route path="analytics" element={<AnalyticsPage />} />
+                        <Route path="settings" element={<SettingsPage />} />
+                        <Route path="team" element={<TeamPage />} />
+                    </Routes>
+                </div>
+            </WorkspaceProvider>
+        </QueryClientProvider>
+    );
+};

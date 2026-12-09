@@ -1,13 +1,15 @@
 import React, { useMemo } from 'react';
 import { NavLink, Link } from 'react-router-dom';
 import { LogoMark } from './Logo';
-import { useWorkspace, CURRENT_AGENT } from '../state/workspace-context';
+import { useWorkspace } from '../state/workspace-context';
 
 export const Sidebar = () => {
-    const { conversations } = useWorkspace();
+    const { conversations, currentAgent, loading } = useWorkspace();
 
     /* Counts come from the live workspace, so assigning in one screen moves the
-       numbers everywhere. */
+       numbers everywhere. While the inbox is loading there is no count to give:
+       a zero here reads as "nothing is waiting", which is a claim we cannot
+       make yet. */
     const { workspace, views } = useMemo(() => {
         const open = conversations.filter((c) => c.status === 'open');
         return {
@@ -19,13 +21,13 @@ export const Sidebar = () => {
                 { label: 'Settings', path: '/example/settings' },
             ],
             views: [
-                { label: 'Assigned to me', count: open.filter((c) => c.assignee === CURRENT_AGENT).length },
+                { label: 'Assigned to me', count: open.filter((c) => c.assignee === currentAgent).length },
                 { label: 'Unassigned', count: open.filter((c) => !c.assignee).length },
                 { label: 'Breached', count: open.filter((c) => c.state === 'breached').length },
                 { label: 'Snoozed', count: conversations.filter((c) => c.status === 'snoozed').length },
             ],
         };
-    }, [conversations]);
+    }, [conversations, currentAgent]);
 
     return (
         <nav
@@ -55,7 +57,7 @@ export const Sidebar = () => {
                             }
                         >
                             {item.label}
-                            {item.count != null && (
+                            {item.count != null && !loading && (
                                 <span className="font-mono text-[12px] tabular-nums text-neutral-600">
                                     {item.count}
                                 </span>
@@ -73,14 +75,16 @@ export const Sidebar = () => {
                         className="flex items-center justify-between px-2 text-[13px] text-neutral-600"
                     >
                         <span>{view.label}</span>
-                        <span className="font-mono tabular-nums">{view.count}</span>
+                        <span className="font-mono tabular-nums" aria-hidden={loading || undefined}>
+                            {loading ? '·' : view.count}
+                        </span>
                     </li>
                 ))}
             </ul>
 
             <div className="mt-auto border-t pt-4 rule-soft">
                 <p className="text-[13px] font-semibold text-ink">Alex Admin</p>
-                <p className="text-[12px] text-neutral-600">Support lead · {CURRENT_AGENT}</p>
+                <p className="text-[12px] text-neutral-600">Support lead · {currentAgent}</p>
                 <Link
                     to="/"
                     className="mt-3 inline-block text-[13px] text-accent-700 underline-offset-2 hover:underline"
